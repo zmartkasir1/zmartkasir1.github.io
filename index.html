@@ -53,7 +53,24 @@ td.r,th.r{text-align:right}
 .struk h3{text-align:center;margin:0 0 8px;font-family:'Plus Jakarta Sans',sans-serif}
 .struk .ln{display:flex;justify-content:space-between;gap:8px}
 .struk hr{border:0;border-top:1px dashed #888;margin:8px 0}
-@media print{body *{visibility:hidden}.struk,.struk *{visibility:visible}.struk{position:absolute;left:0;top:0;width:100%;max-height:none;overflow:visible;padding:0;border-radius:0}.noprint{display:none!important}}
+#a4Print{display:none}
+#a4Print{font:12px/1.4 Arial,Helvetica,sans-serif;color:#000;background:#fff}
+#a4Print h1{font-size:20px;margin:0}#a4Print h2{font-size:15px;margin:0 0 2px}
+#a4Print .a4head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
+#a4Print .a4bc{text-align:center}#a4Print .a4bc svg{display:block;height:70px;margin:0 auto}
+#a4Print .a4bc b{font-size:15px;letter-spacing:1px}
+#a4Print .a4meta{display:grid;grid-template-columns:130px 1fr 130px 1fr;gap:3px 8px;margin-bottom:10px}
+#a4Print table{width:100%;border-collapse:collapse;margin:8px 0}
+#a4Print th,#a4Print td{border:1px solid #000;padding:6px 6px;text-align:left;vertical-align:middle}
+#a4Print th{background:#e8e8e8!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#a4Print td.c,#a4Print th.c{text-align:center}
+#a4Print tr{page-break-inside:avoid}
+#a4Print .cek{display:inline-block;width:16px;height:16px;border:1.5px solid #000}
+#a4Print .a4ttd{display:flex;gap:16px;margin-top:26px;page-break-inside:avoid}
+#a4Print .a4ttd div{flex:1;text-align:center}#a4Print .a4ttd .gar{height:60px;border-bottom:1px solid #000;margin-bottom:4px}
+#a4Print .a4note{margin-top:14px;font-size:11px;color:#333}
+@media print{body.a4{background:#fff!important}body.a4 > *:not(#a4Print){display:none!important}body.a4 #a4Print{display:block;padding:12mm;box-sizing:border-box}
+body *{visibility:hidden}body.a4 #a4Print,body.a4 #a4Print *{visibility:visible}.struk,.struk *{visibility:visible}.struk{position:absolute;left:0;top:0;width:100%;max-height:none;overflow:visible;padding:0;border-radius:0}.noprint{display:none!important}}
 .login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
 .login.on{display:flex}
 .lbox{width:100%;max-width:340px;display:grid;gap:8px}
@@ -256,7 +273,7 @@ textarea{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radiu
         <div style="overflow-x:auto"><table><thead><tr><th>Barang</th><th class="r">Diminta</th><th class="r">Sudah diterima</th><th class="r">Sisa</th><th>Diterima sekarang</th><th class="r">Harga beli</th><th class="r">Subtotal</th></tr></thead><tbody id="tmRows"></tbody></table></div>
         <div class="total" style="font-size:18px;margin:8px 0"><span>Total diterima</span><span id="tmTotal">Rp 0</span></div>
         <button class="btn pay" id="tmSimpan">Simpan penerimaan</button>
-        <div class="tools" style="margin:6px 0 0"><button class="btn ghost" id="tmSemua" type="button">Isi sesuai sisa</button><button class="btn ghost" id="tmBatal" type="button">Batal</button></div>
+        <div class="tools" style="margin:6px 0 0"><button class="btn ghost" id="tmSemua" type="button">Isi sesuai sisa</button><button class="btn ghost" id="tmA4" type="button">Cetak daftar cek A4</button><button class="btn ghost" id="tmBatal" type="button">Batal</button></div>
       </div>
     </div>
 
@@ -482,6 +499,7 @@ textarea{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radiu
   <button class="btn ghost" id="rfBatal">Batal (Esc)</button>
 </div></div>
 <div id="toast"></div>
+<div id="a4Print" aria-hidden="true"></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -1018,6 +1036,7 @@ $('#tmCari').onclick = () => cariDoc($('#tmNo').value);
 $('#tmSemua').onclick = () => { if (!tmDoc) return; tmDoc.items.forEach(x => { tmDoc.input[x.baris] = x.sisa; }); renderTerima(); };
 function selesaiTerima() { tmDoc = null; $('#tmNo').value = ''; renderTerima(); $('#tmNo').focus(); }
 $('#tmBatal').onclick = selesaiTerima;
+$('#tmA4').onclick = () => { if (tmDoc) cetakSuratJalan(tmDoc); };
 $('#tmSimpan').onclick = async () => {
   const d = tmDoc; if (!d) return;
   const qtys = d.items.filter(x => d.input[x.baris] > 0).map(x => ({ baris: x.baris, qty: d.input[x.baris] }));
@@ -1041,11 +1060,11 @@ function renderDocs() {
   const list = stDocs.filter(d => minta || d.status === 'Menunggu' || d.status === 'Sebagian');
   $('#stDocs').innerHTML = list.map(d => {
     const brg = d.items.map(i => esc(i.nama) + ' ' + i.diterima + '/' + i.qty).join(', ');
-    let aksi = '';
-    if (!minta && (d.status === 'Menunggu' || d.status === 'Sebagian')) aksi = `<button class="btn sm" data-pilih="${esc(d.no)}" type="button">Terima</button>`;
+    let aksi = `<button class="btn ghost sm" data-a4="${esc(d.no)}" type="button">Cetak A4</button> `;
+    if (!minta && (d.status === 'Menunggu' || d.status === 'Sebagian')) aksi += `<button class="btn sm" data-pilih="${esc(d.no)}" type="button">Terima</button>`;
     if (minta && admin) {
-      if (d.status === 'Menunggu') aksi = `<button class="btn ghost sm" data-ubah="${esc(d.no)}" type="button">Ubah</button> <button class="btn ghost sm" data-batal="${esc(d.no)}" type="button">Batalkan</button>`;
-      else if (d.status === 'Sebagian') aksi = `<button class="btn ghost sm" data-batal="${esc(d.no)}" data-sisa="1" type="button">Tutup sisa</button>`;
+      if (d.status === 'Menunggu') aksi += `<button class="btn ghost sm" data-ubah="${esc(d.no)}" type="button">Ubah</button> <button class="btn ghost sm" data-batal="${esc(d.no)}" type="button">Batalkan</button>`;
+      else if (d.status === 'Sebagian') aksi += `<button class="btn ghost sm" data-batal="${esc(d.no)}" data-sisa="1" type="button">Tutup sisa</button>`;
     }
     const warna = d.status === 'Batal' ? 'var(--bad)' : d.status === 'Selesai' ? 'var(--ok)' : 'inherit';
     return `<tr><td><b>${esc(d.no)}</b></td><td>${esc(d.supplier)}</td><td>${esc(d.tgl.slice(0, 16))}</td><td style="color:${warna}">${esc(d.status)}</td><td>${brg}</td><td class="r">${aksi}</td></tr>`;
@@ -1053,6 +1072,7 @@ function renderDocs() {
 }
 $('#stDocs').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.a4) { const x = stDocs.find(y => y.no === b.dataset.a4); if (x) cetakSuratJalan(x); return; }
   if (b.dataset.pilih) { $('#tmNo').value = b.dataset.pilih; cariDoc(b.dataset.pilih); window.scrollTo(0, 0); return; }
   const d = stDocs.find(x => x.no === (b.dataset.ubah || b.dataset.batal)); if (!d) return;
   if (b.dataset.ubah) {
@@ -1137,6 +1157,7 @@ $('#stSimpan').onclick = async () => {
       const r = await run('permintaanSimpan', { no: $('#stRef').value, supplier, catatan: $('#stCat').value, items });
       toast('Permintaan ' + r.no + ' tersimpan. Kasir cukup memindai nomor ini saat barang datang.');
       resetFormStok(); renderStokItems(); terapkanModeStok(); muatDocs();
+      if (confirm('Permintaan ' + r.no + ' tersimpan. Cetak surat jalan A4 (dengan barcode) sekarang?')) cetakSuratJalan(r);
     } else {
       const alasan = $('#stCat').value.trim();
       if (alasan.length < 3) { $('#stCat').focus(); btn.disabled = false; return toast('Isi alasan retur', true); }
@@ -1176,6 +1197,51 @@ $('#stHist').onclick = e => {
   const x = (b.dataset.j === 'terima' ? stRiw.terima : stRiw.retur).find(y => y.id === b.dataset.k); if (!x) return;
   strukStok(Object.assign({}, x, { items: x.items.map(i => ({ nama: i.nama, qty: i.qty, harga: i.harga, sub: i.sub })) }), b.dataset.j);
 };
+
+// ===== Barcode Code 128 (subset B) dan cetak surat jalan A4 =====
+const C128 = ['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232'];
+const C128_STOP = '2331112';
+function code128Pola(teks) { // kembalikan lebar bar/spasi bergantian, diawali bar
+  const t = String(teks), kode = [104];
+  for (const ch of t) { const v = ch.charCodeAt(0) - 32; if (v < 0 || v > 94) throw new Error('Karakter "' + ch + '" tidak bisa dibuat barcode'); kode.push(v); }
+  let sum = 104; for (let i = 1; i < kode.length; i++) sum += i * kode[i];
+  kode.push(sum % 103);
+  return kode.map(k => C128[k]).join('') + C128_STOP;
+}
+function code128Svg(teks) {
+  const pola = code128Pola(teks), quiet = 10;
+  let x = quiet, rect = '';
+  for (let i = 0; i < pola.length; i++) { const w = Number(pola[i]); if (i % 2 === 0) rect += `<rect x="${x}" y="0" width="${w}" height="50"/>`; x += w; }
+  const lebar = x + quiet;
+  const px = Math.min(lebar * 1.6, 380); // ~0,4 mm per modul agar mudah dipindai, dibatasi lebar halaman
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" viewBox="0 0 ${lebar} 50" preserveAspectRatio="none" shape-rendering="crispEdges"><rect width="${lebar}" height="50" fill="#fff"/><g fill="#000">${rect}</g></svg>`;
+}
+function suratJalanHtml(d) {
+  const toko = String(layout.kop || '').split('\n').filter(x => x.trim())[0] || 'ZMart';
+  const adaSisa = d.items.some(x => x.diterima > 0);
+  const baris = d.items.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${esc(x.nama)}${x.baru ? ' <i>(barang baru)</i>' : ''}</td>
+    <td class="c"><b>${x.qty}</b></td>${adaSisa ? `<td class="c">${x.diterima}</td>` : ''}<td class="c" style="width:90px"></td><td style="width:150px"></td><td class="c" style="width:44px"><span class="cek"></span></td></tr>`).join('');
+  const totalQty = d.items.reduce((a, x) => a + x.qty, 0);
+  return `<div class="a4head"><div><h1>${esc(toko)}</h1><h2>SURAT JALAN / PERMINTAAN BARANG</h2><div>Dokumen untuk supir dan pemeriksaan fisik barang</div></div>
+      <div class="a4bc">${code128Svg(d.no)}<b>${esc(d.no)}</b></div></div>
+    <div class="a4meta"><b>Nomor</b><span>${esc(d.no)}</span><b>Tanggal dibuat</b><span>${esc(d.tgl.slice(0, 16))}</span>
+      <b>Supplier</b><span>${esc(d.supplier)}</span><b>Dibuat oleh</b><span>${esc(d.oleh)}</span>
+      <b>Status</b><span>${esc(d.status)}</span><b>Catatan</b><span>${esc(d.catatan || '-')}</span></div>
+    <table><thead><tr><th class="c">No</th><th>Nama barang</th><th class="c">Jumlah diminta</th>${adaSisa ? '<th class="c">Sudah diterima</th>' : ''}<th class="c">Jumlah fisik</th><th>Kondisi / keterangan</th><th class="c">Cek</th></tr></thead>
+    <tbody>${baris}</tbody><tfoot><tr><td></td><td><b>Total</b></td><td class="c"><b>${totalQty}</b></td>${adaSisa ? '<td></td>' : ''}<td></td><td></td><td></td></tr></tfoot></table>
+    <div class="a4ttd"><div><div class="gar"></div>Supir / pengirim<br>(nama &amp; tanda tangan)</div><div><div class="gar"></div>Pemeriksa toko<br>(nama &amp; tanda tangan)</div><div><div class="gar"></div>Penerima / Admin<br>(nama &amp; tanda tangan)</div></div>
+    <div class="a4note">Setelah barang diperiksa, pindai barcode di atas pada menu Barang masuk / retur, tab Terima barang, lalu cocokkan jumlah dan simpan.<br>Dicetak ${esc(sekarang())} oleh ${esc(user ? user.nama : '')}</div>`;
+}
+function cetakSuratJalan(d) {
+  try { $('#a4Print').innerHTML = suratJalanHtml(d); } catch (e) { return toast(e.message, true); }
+  let ps = document.getElementById('a4Page');
+  if (!ps) { ps = document.createElement('style'); ps.id = 'a4Page'; }
+  ps.textContent = '@page{size:A4 portrait;margin:0}'; document.head.appendChild(ps); // paling akhir agar menimpa pengaturan struk
+  document.body.classList.add('a4');
+  setTimeout(() => { try { window.print(); } finally { setTimeout(lepasA4, 300); } }, 80);
+}
+function lepasA4() { document.body.classList.remove('a4'); const ps = document.getElementById('a4Page'); if (ps) ps.remove(); }
+window.addEventListener('afterprint', lepasA4);
 
 // Produk
 function renderProduk() {
