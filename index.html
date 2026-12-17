@@ -241,14 +241,32 @@ textarea{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radiu
     <div class="tools">
       <button class="btn" id="stTabTerima" type="button">Terima barang</button>
       <button class="btn ghost" id="stTabRetur" type="button">Retur ke supplier</button>
+      <button class="btn ghost" id="stTabMinta" type="button" style="display:none">Permintaan barang (Admin)</button>
     </div>
-    <div class="panel" style="margin-bottom:14px">
-      <b id="stJudul">Terima barang dari supplier</b>
+
+    <div class="panel" id="stTerimaPanel" style="margin-bottom:14px">
+      <b>Terima barang dari supplier</b>
+      <div class="hint" style="margin:4px 0 8px">Pindai barcode nomor faktur / surat jalan, atau ketik nomornya lalu Enter. Barang yang diminta Admin akan muncul otomatis.</div>
+      <div class="form" style="margin:0 0 8px">
+        <div style="grid-column:span 2"><label for="tmNo">Nomor faktur / surat jalan</label><input id="tmNo" autocomplete="off" maxlength="40" placeholder="Pindai atau ketik nomor, lalu Enter"></div>
+        <button class="btn" id="tmCari" type="button">Cari</button>
+      </div>
+      <div id="tmDocWrap" style="display:none">
+        <div id="tmInfo" style="margin-bottom:8px"></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Barang</th><th class="r">Diminta</th><th class="r">Sudah diterima</th><th class="r">Sisa</th><th>Diterima sekarang</th><th class="r">Harga beli</th><th class="r">Subtotal</th></tr></thead><tbody id="tmRows"></tbody></table></div>
+        <div class="total" style="font-size:18px;margin:8px 0"><span>Total diterima</span><span id="tmTotal">Rp 0</span></div>
+        <button class="btn pay" id="tmSimpan">Simpan penerimaan</button>
+        <div class="tools" style="margin:6px 0 0"><button class="btn ghost" id="tmSemua" type="button">Isi sesuai sisa</button><button class="btn ghost" id="tmBatal" type="button">Batal</button></div>
+      </div>
+    </div>
+
+    <div class="panel" id="stFormPanel" style="margin-bottom:14px;display:none">
+      <b id="stJudul">Retur barang ke supplier</b>
       <div class="form" style="margin:8px 0">
         <div><label for="stSupplier">Supplier</label><input id="stSupplier" list="supList" autocomplete="off" maxlength="60" placeholder="Nama supplier"></div>
         <datalist id="supList"></datalist>
-        <div><label for="stRef" id="stRefLbl">No. faktur / surat jalan</label><input id="stRef" autocomplete="off" maxlength="40"></div>
-        <div><label for="stCat" id="stCatLbl">Catatan (opsional)</label><input id="stCat" autocomplete="off" maxlength="100"></div>
+        <div><label for="stRef" id="stRefLbl">No. faktur asal (opsional)</label><input id="stRef" autocomplete="off" maxlength="40"></div>
+        <div><label for="stCat" id="stCatLbl">Alasan retur (wajib)</label><input id="stCat" autocomplete="off" maxlength="100"></div>
       </div>
       <div class="form" style="margin:0 0 8px">
         <div style="grid-column:span 2"><label for="stCari">Cari barang (scan barcode atau ketik nama, lalu Enter)</label><input id="stCari" list="stProdList" autocomplete="off" placeholder="Barcode atau nama barang"></div>
@@ -262,13 +280,19 @@ textarea{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radiu
         <div><label for="sbKat">Kategori</label><input id="sbKat" autocomplete="off" maxlength="40"></div>
         <button class="btn" id="sbTambah" type="button">Tambahkan ke daftar</button>
       </div>
-      <div style="overflow-x:auto"><table><thead><tr><th>Barang</th><th class="r" id="stThStok">Stok</th><th>Jumlah</th><th>Harga beli (Rp)</th><th class="r">Subtotal</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Barang</th><th class="r">Stok</th><th>Jumlah</th><th>Harga beli (Rp)</th><th class="r">Subtotal</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div>
       <div class="total" style="font-size:18px;margin:8px 0"><span>Total</span><span id="stTotal">Rp 0</span></div>
-      <button class="btn pay" id="stSimpan">Simpan penerimaan</button>
+      <button class="btn pay" id="stSimpan">Simpan retur</button>
       <button class="btn ghost" id="stKosong" type="button" style="margin-top:6px">Kosongkan daftar</button>
     </div>
+
+    <div class="panel" id="stDocsPanel" style="margin-bottom:14px">
+      <b id="stDocsJudul">Permintaan menunggu diterima</b>
+      <div style="overflow-x:auto"><table><thead><tr><th>Nomor</th><th>Supplier</th><th>Dibuat</th><th>Status</th><th>Barang (diterima / diminta)</th><th></th></tr></thead><tbody id="stDocs"></tbody></table></div>
+    </div>
+
     <div class="panel">
-      <b>Riwayat terbaru</b>
+      <b>Riwayat penerimaan dan retur</b>
       <div style="overflow-x:auto"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Supplier</th><th>Ref</th><th>Barang</th><th class="r">Total</th><th></th></tr></thead><tbody id="stHist"></tbody></table></div>
     </div>
   </section>
@@ -906,35 +930,150 @@ function strukPelunasan(r) {
     'Cetak bukti (Enter)', 'Tutup (Esc)', { laci: r.metode === 'Tunai' });
 }
 
-// ===== Barang masuk dan retur ke supplier =====
-let stMode = 'terima', stItems = [], stRiw = { terima: [], retur: [], supplier: [] };
+// ===== Barang masuk (dari permintaan Admin) dan retur ke supplier =====
+let stMode = 'terima', stItems = [], stRiw = { terima: [], retur: [], supplier: [] }, stDocs = [], tmDoc = null, mintaEdit = null;
 const namaProd = p => p.nama + ' (' + p.id + ')';
-function bukaStok() { terapkanModeStok(); renderStokItems(); muatRiwayatStok(); }
+const adaAdmin = () => user && user.role === 'Admin';
+async function bukaStok() {
+  $('#stTabMinta').style.display = adaAdmin() ? '' : 'none';
+  if (stMode === 'minta' && !adaAdmin()) stMode = 'terima';
+  terapkanModeStok(); renderStokItems(); renderTerima();
+  await Promise.all([muatRiwayatStok(), muatDocs()]);
+  if (stMode === 'terima') $('#tmNo').focus();
+}
 function terapkanModeStok() {
-  const t = stMode === 'terima';
-  $('#stTabTerima').className = 'btn' + (t ? '' : ' ghost'); $('#stTabRetur').className = 'btn' + (t ? ' ghost' : '');
-  $('#stJudul').textContent = t ? 'Terima barang dari supplier' : 'Retur barang ke supplier';
-  $('#stRefLbl').textContent = t ? 'No. faktur / surat jalan' : 'No. faktur asal (opsional)';
-  $('#stCatLbl').textContent = t ? 'Catatan (opsional)' : 'Alasan retur (wajib)';
-  $('#stSimpan').textContent = t ? 'Simpan penerimaan' : 'Simpan retur';
-  $('#stBaruBtn').style.display = t ? '' : 'none';
-  if (!t) $('#stBaruForm').style.display = 'none';
+  const m = stMode;
+  [['terima', '#stTabTerima'], ['retur', '#stTabRetur'], ['minta', '#stTabMinta']].forEach(([k, id]) => $(id).className = 'btn' + (m === k ? '' : ' ghost'));
+  $('#stTerimaPanel').style.display = m === 'terima' ? '' : 'none';
+  $('#stFormPanel').style.display = m === 'terima' ? 'none' : '';
+  $('#stDocsPanel').style.display = m === 'retur' ? 'none' : '';
+  $('#stDocsJudul').textContent = m === 'minta' ? 'Daftar permintaan barang' : 'Permintaan menunggu diterima';
+  if (m !== 'terima') {
+    const minta = m === 'minta';
+    $('#stJudul').textContent = minta ? (mintaEdit ? 'Ubah permintaan barang ' + mintaEdit : 'Buat permintaan barang') : 'Retur barang ke supplier';
+    $('#stRefLbl').textContent = minta ? 'Nomor faktur / surat jalan (wajib)' : 'No. faktur asal (opsional)';
+    $('#stCatLbl').textContent = minta ? 'Catatan (opsional)' : 'Alasan retur (wajib)';
+    $('#stSimpan').textContent = minta ? 'Simpan permintaan' : 'Simpan retur';
+    $('#stBaruBtn').style.display = minta ? '' : 'none';
+    if (!minta) $('#stBaruForm').style.display = 'none';
+    $('#stRef').readOnly = !!(minta && mintaEdit);
+  }
   $('#stProdList').innerHTML = produk.map(p => `<option value="${esc(namaProd(p))}"></option>`).join('');
+  renderDocs();
 }
 function setModeStok(m) {
   if (m === stMode) return;
   if (stItems.length && !confirm('Daftar barang akan dikosongkan. Lanjut?')) return;
-  stMode = m; stItems = []; $('#stRef').value = ''; $('#stCat').value = '';
-  terapkanModeStok(); renderStokItems();
+  stMode = m; resetFormStok(); terapkanModeStok(); renderStokItems(); renderTerima();
+  if (m === 'terima') $('#tmNo').focus();
 }
+function resetFormStok() { stItems = []; mintaEdit = null; $('#stRef').value = ''; $('#stCat').value = ''; $('#stRef').readOnly = false; }
 $('#stTabTerima').onclick = () => setModeStok('terima');
 $('#stTabRetur').onclick = () => setModeStok('retur');
+$('#stTabMinta').onclick = () => setModeStok('minta');
+
+// --- Terima barang berdasarkan nomor faktur / surat jalan
+async function cariDoc(no) {
+  no = String(no || '').trim();
+  if (!no) { $('#tmNo').focus(); return toast('Isi atau pindai nomor faktur / surat jalan', true); }
+  try {
+    tmDoc = await run('permintaanCari', no);
+    tmDoc.input = {}; tmDoc.items.forEach(x => { tmDoc.input[x.baris] = x.sisa; });
+    renderTerima();
+    const q = document.querySelector('#tmRows input[data-b]:not(:disabled)'); if (q) { q.focus(); q.select(); }
+  } catch (e) { tmDoc = null; renderTerima(); toast(e.message, true); $('#tmNo').select(); }
+}
+function renderTerima() {
+  const d = tmDoc;
+  $('#tmDocWrap').style.display = d ? '' : 'none';
+  if (!d) return;
+  $('#tmInfo').innerHTML = `<b>${esc(d.no)}</b> | Supplier: ${esc(d.supplier)} | Dibuat ${esc(d.tgl.slice(0, 16))} oleh ${esc(d.oleh)} | Status: ${esc(d.status)}` + (d.catatan ? `<div class="hint" style="margin:2px 0 0">${esc(d.catatan)}</div>` : '');
+  $('#tmRows').innerHTML = d.items.map(x => `<tr><td>${esc(x.nama)}${x.baru ? ' <span style="color:var(--muted)">(barang baru)</span>' : ''}</td>
+    <td class="r">${x.qty}</td><td class="r">${x.diterima}</td><td class="r"><b>${x.sisa}</b></td>
+    <td><input data-b="${x.baris}" type="number" min="0" max="${x.sisa}" step="1" value="${d.input[x.baris]}" style="width:90px" ${x.sisa ? '' : 'disabled'}></td>
+    <td class="r">${rp(x.harga)}</td><td class="r" data-sub="${x.baris}">${rp(d.input[x.baris] * x.harga)}</td></tr>`).join('');
+  hitungTerima();
+}
+function hitungTerima() {
+  const d = tmDoc; if (!d) return;
+  $('#tmTotal').textContent = rp(d.items.reduce((a, x) => a + (d.input[x.baris] || 0) * x.harga, 0));
+}
+$('#tmRows').addEventListener('input', e => {
+  const el = e.target, b = el.dataset.b; if (b == null || !tmDoc) return;
+  const x = tmDoc.items.find(y => String(y.baris) === b);
+  let n = Math.floor(Number(el.value) || 0); if (n < 0) n = 0;
+  if (n > x.sisa) { n = x.sisa; el.value = n; toast('Jumlah dibatasi sisa permintaan (' + x.sisa + ')', true); }
+  tmDoc.input[x.baris] = n;
+  document.querySelector('#tmRows [data-sub="' + b + '"]').textContent = rp(n * x.harga);
+  hitungTerima();
+});
+$('#tmRows').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.dataset.b == null) return;
+  e.preventDefault();
+  const all = Array.from(document.querySelectorAll('#tmRows input[data-b]:not(:disabled)')), i = all.indexOf(e.target);
+  if (i >= 0 && i < all.length - 1) { all[i + 1].focus(); all[i + 1].select(); } else $('#tmSimpan').focus();
+});
+$('#tmNo').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); cariDoc($('#tmNo').value); } };
+$('#tmCari').onclick = () => cariDoc($('#tmNo').value);
+$('#tmSemua').onclick = () => { if (!tmDoc) return; tmDoc.items.forEach(x => { tmDoc.input[x.baris] = x.sisa; }); renderTerima(); };
+function selesaiTerima() { tmDoc = null; $('#tmNo').value = ''; renderTerima(); $('#tmNo').focus(); }
+$('#tmBatal').onclick = selesaiTerima;
+$('#tmSimpan').onclick = async () => {
+  const d = tmDoc; if (!d) return;
+  const qtys = d.items.filter(x => d.input[x.baris] > 0).map(x => ({ baris: x.baris, qty: d.input[x.baris] }));
+  if (!qtys.length) return toast('Isi jumlah barang yang diterima', true);
+  const kurang = d.items.filter(x => x.sisa > 0 && (d.input[x.baris] || 0) < x.sisa);
+  if (kurang.length && !confirm('Ada ' + kurang.length + ' barang yang diterima kurang dari sisa permintaan. Sisanya tetap menunggu dan bisa diterima nanti. Lanjut simpan?')) return;
+  const btn = $('#tmSimpan'); btn.disabled = true;
+  try {
+    const r = await run('terimaDariPermintaan', d.no, qtys);
+    produk = r.produk; renderAll(); selesaiTerima(); muatRiwayatStok(); muatDocs();
+    toast(r.status === 'Selesai' ? 'Penerimaan tersimpan. Semua barang sudah diterima.' : 'Penerimaan tersimpan. Masih ada sisa ' + r.sisaTotal + ' pcs.');
+    strukStok(r, 'terima');
+  } catch (e) { toast(e.message, true); }
+  btn.disabled = false;
+};
+
+// --- Daftar permintaan
+async function muatDocs() { try { stDocs = (await run('permintaanList')) || []; renderDocs(); } catch (e) { toast(e.message, true); } }
+function renderDocs() {
+  const minta = stMode === 'minta', admin = adaAdmin();
+  const list = stDocs.filter(d => minta || d.status === 'Menunggu' || d.status === 'Sebagian');
+  $('#stDocs').innerHTML = list.map(d => {
+    const brg = d.items.map(i => esc(i.nama) + ' ' + i.diterima + '/' + i.qty).join(', ');
+    let aksi = '';
+    if (!minta && (d.status === 'Menunggu' || d.status === 'Sebagian')) aksi = `<button class="btn sm" data-pilih="${esc(d.no)}" type="button">Terima</button>`;
+    if (minta && admin) {
+      if (d.status === 'Menunggu') aksi = `<button class="btn ghost sm" data-ubah="${esc(d.no)}" type="button">Ubah</button> <button class="btn ghost sm" data-batal="${esc(d.no)}" type="button">Batalkan</button>`;
+      else if (d.status === 'Sebagian') aksi = `<button class="btn ghost sm" data-batal="${esc(d.no)}" data-sisa="1" type="button">Tutup sisa</button>`;
+    }
+    const warna = d.status === 'Batal' ? 'var(--bad)' : d.status === 'Selesai' ? 'var(--ok)' : 'inherit';
+    return `<tr><td><b>${esc(d.no)}</b></td><td>${esc(d.supplier)}</td><td>${esc(d.tgl.slice(0, 16))}</td><td style="color:${warna}">${esc(d.status)}</td><td>${brg}</td><td class="r">${aksi}</td></tr>`;
+  }).join('') || `<tr><td colspan="6">${minta ? 'Belum ada permintaan barang.' : 'Tidak ada permintaan yang menunggu. Minta Admin membuat permintaan barang.'}</td></tr>`;
+}
+$('#stDocs').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pilih) { $('#tmNo').value = b.dataset.pilih; cariDoc(b.dataset.pilih); window.scrollTo(0, 0); return; }
+  const d = stDocs.find(x => x.no === (b.dataset.ubah || b.dataset.batal)); if (!d) return;
+  if (b.dataset.ubah) {
+    if (stItems.length && !confirm('Isi form saat ini akan diganti. Lanjut?')) return;
+    mintaEdit = d.no; $('#stRef').value = d.no; $('#stSupplier').value = d.supplier; $('#stCat').value = d.catatan;
+    stItems = d.items.map(x => ({ id: x.id, nama: x.nama, qty: x.qty, hb: x.harga, baru: x.baru || undefined }));
+    terapkanModeStok(); renderStokItems(); window.scrollTo(0, 0);
+  } else if (b.dataset.batal) {
+    const sisa = !!b.dataset.sisa;
+    if (!confirm(sisa ? 'Tutup sisa permintaan ' + d.no + '? Barang yang belum datang tidak akan diterima lagi.' : 'Batalkan permintaan ' + d.no + '?')) return;
+    try { await run('permintaanBatal', d.no); toast(sisa ? 'Sisa permintaan ditutup' : 'Permintaan dibatalkan'); muatDocs(); } catch (er) { toast(er.message, true); }
+  }
+};
+
+// --- Form permintaan (Admin) dan retur
 function renderStokItems() {
   $('#stRows').innerHTML = stItems.map((it, i) => {
     const p = it.id ? produk.find(x => x.id === it.id) : null;
-    const stok = it.baru ? 'baru' : (p ? p.stok : '-');
+    const stok = !it.id && it.baru ? 'baru' : (p ? p.stok : '-');
     const over = stMode === 'retur' && p && it.qty > p.stok;
-    return `<tr><td>${esc(it.nama)}${it.baru ? ' <span style="color:var(--muted)">(barang baru)</span>' : ''}</td>
+    return `<tr><td>${esc(it.nama)}${!it.id && it.baru ? ' <span style="color:var(--muted)">(barang baru)</span>' : ''}</td>
       <td class="r">${stok}</td>
       <td><input data-i="${i}" data-f="qty" type="number" min="1" step="1" value="${it.qty}" style="width:80px${over ? ';border-color:var(--bad)' : ''}"></td>
       <td><input data-i="${i}" data-f="hb" type="text" inputmode="numeric" value="${it.hb ? Number(it.hb).toLocaleString('id-ID') : ''}" placeholder="0" style="width:110px"></td>
@@ -966,7 +1105,7 @@ function cariStok() {
   const low = v.toLowerCase();
   const p = produk.find(x => namaProd(x) === v) || produk.find(x => x.barcode === v || x.id === v) ||
     (produk.filter(x => x.nama.toLowerCase().includes(low)).length === 1 ? produk.find(x => x.nama.toLowerCase().includes(low)) : null);
-  if (!p) return toast(produk.some(x => x.nama.toLowerCase().includes(low)) ? 'Beberapa barang cocok, pilih dari daftar' : 'Barang tidak ditemukan' + (stMode === 'terima' ? '. Pakai tombol + Barang baru.' : ''), true);
+  if (!p) return toast(produk.some(x => x.nama.toLowerCase().includes(low)) ? 'Beberapa barang cocok, pilih dari daftar' : 'Barang tidak ditemukan' + (stMode === 'minta' ? '. Pakai tombol + Barang baru.' : ''), true);
   $('#stCari').value = ''; tambahItemStok(p);
 }
 $('#stCari').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); cariStok(); } };
@@ -977,26 +1116,27 @@ $('#sbTambah').onclick = () => {
   if (!nama) { $('#sbNama').focus(); return toast('Isi nama barang baru', true); }
   if (isNaN(harga)) { $('#sbHarga').focus(); return toast('Isi harga jual barang baru', true); }
   if (bc && produk.some(x => x.barcode === bc || x.id === bc)) return toast('Barcode ' + bc + ' sudah dipakai produk lain', true);
-  if (bc && stItems.some(x => x.baru && x.baru.barcode === bc)) return toast('Barcode sudah ada di daftar', true);
+  if (bc && stItems.some(x => !x.id && x.baru && x.baru.barcode === bc)) return toast('Barcode sudah ada di daftar', true);
   stItems.push({ baru: { nama, harga, barcode: bc, kategori: $('#sbKat').value.trim() }, nama, qty: 1, hb: 0 });
   ['sbNama', 'sbBarcode', 'sbHarga', 'sbKat'].forEach(i => $('#' + i).value = '');
   renderStokItems();
   const all = document.querySelectorAll('#stRows input[data-f="qty"]'); if (all.length) { const l = all[all.length - 1]; l.focus(); l.select(); }
 };
-$('#stKosong').onclick = () => { stItems = []; renderStokItems(); };
-function kosongkanFormStok() { stItems = []; $('#stRef').value = ''; $('#stCat').value = ''; renderStokItems(); }
+$('#stKosong').onclick = () => { const edit = mintaEdit; resetFormStok(); renderStokItems(); terapkanModeStok(); if (edit) toast('Perubahan dibatalkan'); };
 $('#stSimpan').onclick = async () => {
+  const minta = stMode === 'minta';
   const supplier = $('#stSupplier').value.trim();
   if (supplier.length < 2) { $('#stSupplier').focus(); return toast('Isi nama supplier', true); }
+  if (minta && $('#stRef').value.trim().length < 2) { $('#stRef').focus(); return toast('Isi nomor faktur / surat jalan', true); }
   if (!stItems.length) { $('#stCari').focus(); return toast('Belum ada barang di daftar', true); }
   if (stItems.some(x => !(x.qty > 0))) return toast('Jumlah barang harus lebih dari 0', true);
-  const items = stItems.map(x => x.baru ? { baru: x.baru, qty: x.qty, hargaBeli: x.hb || 0 } : { id: x.id, qty: x.qty, hargaBeli: x.hb || 0 });
+  const items = stItems.map(x => (!x.id && x.baru) ? { baru: x.baru, qty: x.qty, hargaBeli: x.hb || 0 } : { id: x.id, qty: x.qty, hargaBeli: x.hb || 0 });
   const btn = $('#stSimpan'); btn.disabled = true;
   try {
-    if (stMode === 'terima') {
-      if (!stItems.some(x => x.hb > 0) && !confirm('Harga beli belum diisi. Tetap simpan?')) { btn.disabled = false; return; }
-      const r = await run('terimaBarang', { supplier, faktur: $('#stRef').value, catatan: $('#stCat').value, items });
-      produk = r.produk; renderAll(); kosongkanFormStok(); muatRiwayatStok(); toast('Penerimaan barang tersimpan'); strukStok(r, 'terima');
+    if (minta) {
+      const r = await run('permintaanSimpan', { no: $('#stRef').value, supplier, catatan: $('#stCat').value, items });
+      toast('Permintaan ' + r.no + ' tersimpan. Kasir cukup memindai nomor ini saat barang datang.');
+      resetFormStok(); renderStokItems(); terapkanModeStok(); muatDocs();
     } else {
       const alasan = $('#stCat').value.trim();
       if (alasan.length < 3) { $('#stCat').focus(); btn.disabled = false; return toast('Isi alasan retur', true); }
@@ -1004,7 +1144,7 @@ $('#stSimpan').onclick = async () => {
       if (lebih) { btn.disabled = false; return toast('Jumlah retur ' + lebih.nama + ' melebihi stok', true); }
       if (!confirm('Simpan retur ke supplier? Stok barang akan dikurangi.')) { btn.disabled = false; return; }
       const r = await run('returSupplier', { supplier, ref: $('#stRef').value, alasan, items });
-      produk = r.produk; renderAll(); kosongkanFormStok(); muatRiwayatStok(); toast('Retur supplier tersimpan'); strukStok(r, 'retur');
+      produk = r.produk; renderAll(); resetFormStok(); renderStokItems(); muatRiwayatStok(); toast('Retur supplier tersimpan'); strukStok(r, 'retur');
     }
   } catch (e) { toast(e.message, true); }
   btn.disabled = false;
@@ -1013,9 +1153,9 @@ function strukStok(r, jenis) {
   const t = jenis === 'terima';
   tampilModalStruk(kopHtml() + `<div style="text-align:center"><b>${t ? 'BUKTI TERIMA BARANG' : 'BUKTI RETUR SUPPLIER'}</b></div><hr>` +
     [r.id, r.tgl, 'Petugas: ' + r.petugas].map(x => `<div>${esc(x)}</div>`).join('') +
-    `<div>Supplier: ${esc(r.supplier)}</div>` + (t ? (r.faktur ? `<div>Faktur: ${esc(r.faktur)}</div>` : '') : (r.ref ? `<div>Faktur asal: ${esc(r.ref)}</div>` : '')) + `<hr>` +
+    `<div>Supplier: ${esc(r.supplier)}</div>` + (t ? (r.faktur ? `<div>Faktur / SJ: ${esc(r.faktur)}</div>` : '') : (r.ref ? `<div>Faktur asal: ${esc(r.ref)}</div>` : '')) + `<hr>` +
     r.items.map(i => `<div>${esc(i.nama)}</div>` + ln(`${i.qty} x ${rp(i.harga)}`, rp(i.sub))).join('') + `<hr>` +
-    ln('Total', rp(r.total), true) + (t ? (r.catatan ? `<div class="rfnote">${esc(r.catatan)}</div>` : '') : `<div class="rfnote">Alasan: ${esc(r.alasan)}</div>`) +
+    ln('Total', rp(r.total), true) + (t ? (r.sisaTotal ? `<div class="rfnote">Masih ada sisa ${r.sisaTotal} pcs yang belum diterima</div>` : '') : `<div class="rfnote">Alasan: ${esc(r.alasan)}</div>`) +
     `<div style="margin-top:28px;display:flex;gap:16px;text-align:center"><div style="flex:1;border-top:1px solid #000;padding-top:4px">Petugas</div><div style="flex:1;border-top:1px solid #000;padding-top:4px">${t ? 'Pengirim' : 'Supplier'}</div></div>`,
     'Cetak bukti (Enter)', 'Tutup (Esc)', {});
 }
@@ -1822,7 +1962,7 @@ $('#srvTes').onclick = async () => {
 // Login & sesi
 function showLogin() {
   sedangHasil = false;
-  token = null; user = null; cart = {}; pelanggan = []; stItems = []; stRiw = { terima: [], retur: [], supplier: [] };
+  token = null; user = null; cart = {}; pelanggan = []; stItems = []; stRiw = { terima: [], retur: [], supplier: [] }; stDocs = []; tmDoc = null; mintaEdit = null;
   try { sessionStorage.removeItem('tk'); } catch (e) {}
   $('#ref').value = ''; setMetode('Tunai'); $('#lpin').value = ''; renderCart();
   document.querySelectorAll('.modal').forEach(m => m.classList.remove('on'));
